@@ -1,0 +1,29 @@
+{
+  "name": "@pixgrab/scraper",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1101.0",
+    "@aws-sdk/s3-request-presigner": "^3.1101.0",
+    "@pixgrab/types": "workspace:*",
+    "archiver": "^8.0.0",
+    "express": "^5.2.1",
+    "nanoid": "^6.0.0",
+    "playwright": "^1.62.1",
+    "sharp": "^0.35.3"
+  },
+  "devDependencies": {
+    "@types/archiver": "^8.0.0",
+    "@types/express": "^5.0.3",
+    "@types/node": "^26.1.2",
+    "tsx": "^4.20.3",
+    "typescript": "^5.9.3"
+  }
+}

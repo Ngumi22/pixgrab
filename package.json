@@ -1,0 +1,17 @@
+{
+  "name": "pixgrab-mono",
+  "private": true,
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "typecheck": "turbo typecheck",
+    "db:migrate": "pnpm --filter @pixgrab/web db:migrate",
+    "db:migrate:dev": "pnpm --filter @pixgrab/web db:migrate:dev",
+    "db:studio": "pnpm --filter @pixgrab/web db:studio"
+  },
+  "devDependencies": {
+    "turbo": "^2.10.8",
+    "typescript": "^5.9.3"
+  },
+  "packageManager": "pnpm@10.13.1"
+}

@@ -1,0 +1,19 @@
+node_modules/
+.next/
+dist/
+.turbo/
+.env
+.env.local
+*.tsbuildinfo
+storage/
+prisma/*.db
+
+# Prisma's generated client is normally build output and shouldn't be
+# committed — EXCEPT the checked-in pre-generate stub at
+# apps/web/generated/prisma/client.ts, which `tsc --noEmit` needs before
+# `prisma generate` has run. `prisma generate` overwrites that file (and
+# adds many more) at install/build time; ignore everything else it creates.
+apps/web/generated/**
+!apps/web/generated/
+!apps/web/generated/prisma/
+!apps/web/generated/prisma/client.ts

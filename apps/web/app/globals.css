@@ -1,0 +1,38 @@
+/* Tailwind v4 — CSS-first config. No tailwind.config.ts needed.
+   @import replaces the old @tailwind directives. */
+@import "tailwindcss";
+
+/* ── Design tokens ──────────────────────────────────────────────────────────── */
+@theme {
+  --color-accent: #0f766e;      /* teal-700 */
+  --color-accent-hover: #0d6b63; /* teal-800 */
+}
+
+/* ── Base ────────────────────────────────────────────────────────────────────── */
+@layer base {
+  body {
+    @apply bg-neutral-100 text-neutral-900 antialiased;
+  }
+
+  input[type="text"],
+  input[type="number"],
+  input[type="url"] {
+    @apply w-full border border-neutral-300 rounded px-3 py-1.5 text-sm
+           bg-white focus:outline-none focus:ring-1 focus:ring-teal-600;
+  }
+}
+
+/* ── Components ─────────────────────────────────────────────────────────────── */
+@layer components {
+  .card {
+    @apply bg-white border border-neutral-200 rounded-lg p-4;
+  }
+
+  .section-title {
+    @apply text-base font-semibold text-neutral-800;
+  }
+
+  .badge {
+    @apply inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium;
+  }
+}

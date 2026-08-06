@@ -1,0 +1,25 @@
+// In Prisma 7, directUrl goes in schema.prisma (not prisma.config.ts).
+// DATABASE_URL — pooled connection (PgBouncer) — used at runtime
+// DIRECT_URL   — direct connection — used by migrations to bypass PgBouncer
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+model Collection {
+  id         String   @id @default(cuid())
+  sourceUrl  String
+  imageCount Int
+  format     String
+  zipKey     String
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}
