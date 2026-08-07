@@ -17,3 +17,5 @@ apps/web/generated/**
 !apps/web/generated/
 !apps/web/generated/prisma/
 !apps/web/generated/prisma/client.ts
+
+/generated/prisma
