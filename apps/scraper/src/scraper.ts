@@ -1,7 +1,9 @@
 import { chromium, type Page } from "playwright";
 import type { ScrapedImage } from "@pixgrab/types";
 
-const UA = "Mozilla/5.0 (compatible; PixGrabBot/1.0)";
+// Standard desktop Chrome User-Agent to avoid Cloudflare/bot blocking
+const UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -31,7 +33,18 @@ async function autoScroll(page: Page): Promise<void> {
 // ─── Scraper ──────────────────────────────────────────────────────────────────
 
 export async function scrapePage(targetUrl: string): Promise<ScrapedImage[]> {
-  const browser = await chromium.launch({ headless: true });
+  // 1. Launch with flags required for Linux/Docker containers
+
+  const browser = await chromium.launch({
+    headless: true,
+    args: [
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-dev-shm-usage",
+      "--no-zygote",
+      "--single-process", // Reduces memory overhead on small instances
+    ],
+  });
 
   try {
     const page = await browser.newPage({
@@ -41,19 +54,28 @@ export async function scrapePage(targetUrl: string): Promise<ScrapedImage[]> {
 
     await page.route("**/*.{woff,woff2,ttf,otf,eot}", (r) => r.abort());
 
+    // 2. Use "domcontentloaded" instead of "networkidle" to prevent 30s timeouts
     await page
-      .goto(targetUrl, { waitUntil: "networkidle", timeout: 30_000 })
+      .goto(targetUrl, { waitUntil: "domcontentloaded", timeout: 20_000 })
       .catch(() => {});
 
-    await autoScroll(page);
-    await page.waitForTimeout(800);
+    await autoScroll(page).catch(() => {});
+    await page.waitForTimeout(1000);
 
     const raw: { url: string; width: number | null; height: number | null }[] =
       await page.evaluate(() => {
-        const results: { url: string; width: number | null; height: number | null }[] = [];
+        const results: {
+          url: string;
+          width: number | null;
+          height: number | null;
+        }[] = [];
         const seen = new Set<string>();
 
-        function add(src: string | null | undefined, w: number | null, h: number | null) {
+        function add(
+          src: string | null | undefined,
+          w: number | null,
+          h: number | null,
+        ) {
           if (!src) return;
           try {
             const abs = new URL(src, document.baseURI).toString();
@@ -61,23 +83,31 @@ export async function scrapePage(targetUrl: string): Promise<ScrapedImage[]> {
               seen.add(abs);
               results.push({ url: abs, width: w, height: h });
             }
-          } catch { /* ignore malformed URLs */ }
+          } catch {
+            /* ignore malformed URLs */
+          }
         }
 
         document.querySelectorAll<HTMLImageElement>("img").forEach((el) => {
-          add(el.currentSrc || el.src, el.naturalWidth || null, el.naturalHeight || null);
+          add(
+            el.currentSrc || el.src,
+            el.naturalWidth || null,
+            el.naturalHeight || null,
+          );
           add(el.dataset["src"], null, null);
           add(el.dataset["lazySrc"], null, null);
           add(el.dataset["original"], null, null);
         });
 
-        document.querySelectorAll<HTMLSourceElement>("source[srcset]").forEach((el) => {
-          el.srcset
-            .split(",")
-            .map((s) => s.trim().split(" ")[0])
-            .filter(Boolean)
-            .forEach((src) => add(src, null, null));
-        });
+        document
+          .querySelectorAll<HTMLSourceElement>("source[srcset]")
+          .forEach((el) => {
+            el.srcset
+              .split(",")
+              .map((s) => s.trim().split(" ")[0])
+              .filter(Boolean)
+              .forEach((src) => add(src, null, null));
+          });
 
         document.querySelectorAll<HTMLElement>("*").forEach((el) => {
           const bg = window.getComputedStyle(el).backgroundImage;
@@ -90,16 +120,17 @@ export async function scrapePage(targetUrl: string): Promise<ScrapedImage[]> {
         return results;
       });
 
-    await browser.close();
-
     return raw.map((r) => ({
       ...r,
       bytes: null,
       format: guessFormatFromUrl(r.url),
     }));
   } catch (err) {
-    await browser.close();
+    console.error("[scrapePage error]:", err);
     throw err;
+  } finally {
+    // 3. Always close browser in a finally block so instances don't leak
+    await browser.close().catch(() => {});
   }
 }
 
@@ -107,7 +138,7 @@ export async function scrapePage(targetUrl: string): Promise<ScrapedImage[]> {
 
 export async function enrichWithMetadata(
   images: ScrapedImage[],
-  concurrency = 8
+  concurrency = 8,
 ): Promise<ScrapedImage[]> {
   const queue = [...images];
   const results: ScrapedImage[] = [];
@@ -116,13 +147,28 @@ export async function enrichWithMetadata(
     let img: ScrapedImage | undefined;
     while ((img = queue.shift())) {
       try {
-        const res = await fetch(img.url, { method: "HEAD", headers: { "User-Agent": UA } });
+        // Try HEAD first
+        let res = await fetch(img.url, {
+          method: "HEAD",
+          headers: { "User-Agent": UA },
+        });
+
+        // If HEAD fails/blocked (405/403), fallback to a range GET request
+        if (!res.ok) {
+          res = await fetch(img.url, {
+            method: "GET",
+            headers: { "User-Agent": UA, Range: "bytes=0-0" },
+          });
+        }
+
         const bytes = res.headers.get("content-length");
         const mime = res.headers.get("content-type");
         results.push({
           ...img,
           bytes: bytes ? parseInt(bytes, 10) : img.bytes,
-          format: mime?.includes("/") ? mime.split("/")[1].split(";")[0] : img.format,
+          format: mime?.includes("/")
+            ? mime.split("/")[1].split(";")[0]
+            : img.format,
         });
       } catch {
         results.push(img);

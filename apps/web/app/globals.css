@@ -1,10 +1,7 @@
-/* Tailwind v4 — CSS-first config. No tailwind.config.ts needed.
-   @import replaces the old @tailwind directives. */
 @import "tailwindcss";
 
-/* ── Design tokens ──────────────────────────────────────────────────────────── */
 @theme {
-  --color-accent: #0f766e;      /* teal-700 */
+  --color-accent: #0f766e; /* teal-700 */
   --color-accent-hover: #0d6b63; /* teal-800 */
 }
 
