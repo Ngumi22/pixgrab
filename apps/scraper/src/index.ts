@@ -18,15 +18,17 @@ const SECRET = process.env.SCRAPER_SERVICE_SECRET;
 
 const UA = "Mozilla/5.0 (compatible; PixGrabBot/1.0)";
 
-// ─── Auth middleware ──────────────────────────────────────────────────────────
+// ─── Auth middleware
 
 function requireSecret(
   req: express.Request,
   res: express.Response,
-  next: express.NextFunction
+  next: express.NextFunction,
 ): void {
   if (!SECRET) {
-    res.status(500).json({ error: "SCRAPER_SERVICE_SECRET is not configured." });
+    res
+      .status(500)
+      .json({ error: "SCRAPER_SERVICE_SECRET is not configured." });
     return;
   }
   if (req.headers.authorization !== `Bearer ${SECRET}`) {
@@ -56,7 +58,8 @@ app.post("/scrape", requireSecret, async (req, res) => {
   } catch (err) {
     console.error("[scraper] /scrape failed:", err);
     res.status(502).json({
-      error: "Could not render that page. It may block headless browsers or load too slowly.",
+      error:
+        "Could not render that page. It may block headless browsers or load too slowly.",
     });
   }
 });
@@ -64,7 +67,15 @@ app.post("/scrape", requireSecret, async (req, res) => {
 // POST /process — fetch images, convert, zip, upload to R2, return zipKey
 app.post("/process", requireSecret, async (req, res) => {
   const body = req.body as ProcessServiceRequest;
-  const { sourceUrl, images, format, quality, maxWidth, renamePattern, folder } = body;
+  const {
+    sourceUrl,
+    images,
+    format,
+    quality,
+    maxWidth,
+    renamePattern,
+    folder,
+  } = body;
 
   if (!images?.length) {
     res.status(400).json({ error: "No images provided." });
@@ -81,13 +92,20 @@ app.post("/process", requireSecret, async (req, res) => {
         const response = await fetch(imgUrl, { headers: { "User-Agent": UA } });
         if (!response.ok) continue;
         const input = Buffer.from(await response.arrayBuffer());
-        const { buffer, ext } = await processImage(input, { format, quality, maxWidth });
-        const finalExt = ext || guessExtFromUrl(imgUrl);
-        const filename = buildFilename(renamePattern || "{name}-{index}.{ext}", {
-          name: "image",
-          index,
-          ext: finalExt,
+        const { buffer, ext } = await processImage(input, {
+          format,
+          quality,
+          maxWidth,
         });
+        const finalExt = ext || guessExtFromUrl(imgUrl);
+        const filename = buildFilename(
+          renamePattern || "{name}-{index}.{ext}",
+          {
+            name: "image",
+            index,
+            ext: finalExt,
+          },
+        );
         const entryName = folder ? path.posix.join(folder, filename) : filename;
         entries.push({ name: entryName, buffer });
       } catch {
@@ -96,7 +114,9 @@ app.post("/process", requireSecret, async (req, res) => {
     }
 
     if (!entries.length) {
-      res.status(422).json({ error: "None of the selected images could be processed." });
+      res
+        .status(422)
+        .json({ error: "None of the selected images could be processed." });
       return;
     }
 
@@ -130,8 +150,9 @@ app.post("/convert", requireSecret, async (req, res) => {
         if (!response.ok) continue;
         const input = Buffer.from(await response.arrayBuffer());
         const { buffer, ext } = await processImage(input, { format, quality });
-        const base = decodeURIComponent(u.split("/").pop()?.split("?")[0] ?? "image")
-          .replace(/\.[^.]+$/, "");
+        const base = decodeURIComponent(
+          u.split("/").pop()?.split("?")[0] ?? "image",
+        ).replace(/\.[^.]+$/, "");
         entries.push({ name: `${base}.${ext || format}`, buffer });
       } catch {
         continue;
@@ -139,7 +160,9 @@ app.post("/convert", requireSecret, async (req, res) => {
     }
 
     if (!entries.length) {
-      res.status(422).json({ error: "Conversion failed for all provided images." });
+      res
+        .status(422)
+        .json({ error: "Conversion failed for all provided images." });
       return;
     }
 
@@ -153,7 +176,10 @@ app.post("/convert", requireSecret, async (req, res) => {
 
     const zip = await buildZipBuffer(entries);
     res.setHeader("Content-Type", "application/zip");
-    res.setHeader("Content-Disposition", `attachment; filename="converted-images.zip"`);
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="converted-images.zip"`,
+    );
     res.send(zip);
   } catch (err) {
     console.error("[scraper] /convert failed:", err);
